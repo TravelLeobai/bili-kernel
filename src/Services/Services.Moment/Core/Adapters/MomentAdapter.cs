@@ -65,7 +65,9 @@ internal static class MomentAdapter
         if (opus?.Summary?.Text?.Nodes.Count > 0)
         {
             var paragraphs = new[] { opus.Title, opus.Summary };
-            var emotes = new Dictionary<string, BiliImage>();
+            var emotes = description?.Emotes is not null
+                ? new Dictionary<string, BiliImage>(description.Emotes)
+                : new Dictionary<string, BiliImage>();
             var lines = new List<string>();
             foreach (var paragraph in paragraphs)
             {
@@ -77,10 +79,36 @@ internal static class MomentAdapter
                         emotes[value] = emote.EmoteUrl.ToImage();
                     return value;
                 }));
-                if (!string.IsNullOrWhiteSpace(text)) lines.Add(text);
+                if (!string.IsNullOrWhiteSpace(text))
+                {
+                    var trimmed = text.Trim();
+                    if (!lines.Any(existing => string.Equals(existing.Trim(), trimmed, StringComparison.Ordinal)))
+                    {
+                        lines.Add(trimmed);
+                    }
+                }
             }
+
             if (opus.Title?.Text is null && !string.IsNullOrWhiteSpace(description?.Text))
-                lines.Insert(0, description.Text);
+            {
+                var descTrimmed = description.Text.Trim();
+                var summaryCombined = string.Join("\n", lines);
+                var summaryWithoutEllipsis = summaryCombined.TrimEnd('…', '.', ' ');
+                // desc 与 opus.Summary 常常完全相同或互为前缀截断：仅在两者确实不同内容时才拼接，保留较完整版本避免正文显示两次.
+                var summaryCoveredByDesc = summaryWithoutEllipsis.Length > 0
+                    && descTrimmed.Contains(summaryWithoutEllipsis, StringComparison.Ordinal);
+                var descCoveredBySummary = summaryCombined.Contains(descTrimmed, StringComparison.Ordinal);
+                if (summaryCoveredByDesc)
+                {
+                    lines.Clear();
+                    lines.Add(descTrimmed);
+                }
+                else if (!descCoveredBySummary)
+                {
+                    lines.Insert(0, descTrimmed);
+                }
+            }
+
             description = new EmoteText(string.Join("\n", lines), emotes.Count > 0 ? emotes : null);
         }
 
