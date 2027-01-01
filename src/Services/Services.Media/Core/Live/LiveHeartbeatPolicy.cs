@@ -8,7 +8,7 @@ namespace Richasy.BiliKernel.Services.Media.Core.Live;
 /// </summary>
 internal sealed class LiveHeartbeatPolicy(TimeProvider timeProvider, TimeSpan ackTimeout)
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private bool _pending;
     private long _sentAt;
     private int _missed;
